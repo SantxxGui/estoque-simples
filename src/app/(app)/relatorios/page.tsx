@@ -184,7 +184,7 @@ function relConsumo(banco: Banco, agora: number): [string, ReactNode] {
 
 function relABC(banco: Banco): [string, ReactNode] {
   const { linhas, resumo, total } = curvaABC(banco.produtos);
-  const cor = { A: '#c8371e', B: '#975f00', C: '#6d665e' };
+  const cor = { A: '#234e3e', B: '#d99b28', C: '#9aa29e' };
   const a = resumo[0];
   return [`${plural(a.itens, 'item concentra', 'itens concentram')} ${Math.round(a.percentual * 100)}% do valor parado`, (
     <>

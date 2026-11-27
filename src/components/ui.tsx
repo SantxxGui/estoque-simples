@@ -26,6 +26,7 @@ const PATHS = {
   seta: <path d="m9 6 6 6-6 6" />,
   voltar: <path d="m15 6-6 6 6 6" />,
   baixar: <path d="M12 4v12M6 10l6 6 6-6M4 20h16" />,
+  prancheta: <><rect x="5" y="4" width="14" height="17" rx="2" /><path d="M9 4V2h6v2M9 10h6M9 14h6" /></>,
   caixa: <><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z" /><path d="M3 7.5 12 12l9-4.5M12 12v9" /></>,
 };
 export type NomeIcone = keyof typeof PATHS;
@@ -38,20 +39,19 @@ export function Icone({ nome, tam = 20 }: { nome: NomeIcone; tam?: number }) {
   );
 }
 
+/** Marca do protótipo: quadrado verde-limão com a caixa + "estoque simples". */
 export function Logo() {
   return (
-    <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
-      <rect x="1" y="13" width="12.5" height="13" rx="2.5" fill="currentColor" />
-      <rect x="14.5" y="13" width="12.5" height="13" rx="2.5" fill="#c8371e" />
-      <rect x="7.75" y="1.5" width="12.5" height="10.5" rx="2.5" fill="currentColor" opacity=".45" />
-    </svg>
+    <>
+      <span className="brand-mark"><Icone nome="caixa" tam={22} /></span>
+      <span className="wordmark">estoque<span>simples</span></span>
+    </>
   );
 }
 
-const CORES = ['#c8371e', '#2e6f8e', '#975f00', '#5b6b2f', '#6b4e8a', '#4a4540'];
-export function Avatar({ nome, cor = 0, tam = 40 }: { nome: string; cor?: number; tam?: number }) {
+export function Avatar({ nome, tam = 38 }: { nome: string; cor?: number; tam?: number }) {
   return (
-    <span className="av" style={{ width: tam, height: tam, background: CORES[Math.abs(Math.floor(cor)) % CORES.length] }}>
+    <span className="av" style={{ width: tam, height: tam, fontSize: Math.max(10, Math.round(tam * 0.3)) }}>
       {iniciais(nome)}
     </span>
   );
@@ -91,53 +91,5 @@ export function Vazio({ titulo, texto, children }: { titulo: string; texto: stri
       <span>{texto}</span>
       {children}
     </div>
-  );
-}
-
-/** Ilustração da tela de login: prateleira com caixas e um espaço vazio (item zerado). */
-export function Prateleira() {
-  const caixa = (x: number, base: number, w: number, h: number, c: string, k: string) => {
-    const y = base - h;
-    return (
-      <g key={k}>
-        <rect x={x} y={y} width={w} height={h} rx={3} fill={c} />
-        <rect x={x} y={y} width={w} height={Math.min(10, h * 0.15)} rx={3} fill="#fff" opacity={0.2} />
-        <rect x={x + w * 0.72} y={y} width={w * 0.28} height={h} fill="#000" opacity={0.17} />
-        <rect x={x + w * 0.4} y={y} width={w * 0.13} height={h * 0.42} fill="#fff" opacity={0.3} />
-        {w >= 60 && (
-          <>
-            <rect x={x + w * 0.09} y={y + h * 0.56} width={w * 0.36} height={h * 0.26} rx={2} fill="#fff" opacity={0.92} />
-            <rect x={x + w * 0.13} y={y + h * 0.62} width={w * 0.24} height={3} fill="#141312" opacity={0.55} />
-            <rect x={x + w * 0.13} y={y + h * 0.62 + 6} width={w * 0.15} height={3} fill="#141312" opacity={0.35} />
-          </>
-        )}
-      </g>
-    );
-  };
-  const prateleiras: [number, [number, number, number, string, number?][]][] = [
-    [118, [[56, 92, 70, '#c8371e'], [156, 72, 50, '#e7e4df'], [236, 118, 84, '#cfc6b8'], [362, 58, 44, '#c79a4a']]],
-    [238, [[54, 124, 92, '#e7e4df'], [186, 84, 64, '#c8371e'], [278, 66, 98, '#cfc6b8'], [352, 112, 72, '#e7e4df']]],
-    [358, [[58, 82, 60, '#c79a4a'], [148, 128, 100, '#e7e4df'], [284, 92, 76, '#c8371e'], [384, 84, 52, '#cfc6b8'], [394, 60, 40, '#e7e4df', 306]]],
-  ];
-  return (
-    <svg className="shelf" viewBox="0 0 520 400" role="img" aria-label="Prateleira do almoxarifado com caixas e um espaço vazio">
-      <ellipse cx="260" cy="384" rx="250" ry="12" fill="#000" opacity=".5" />
-      <path d="M46 24 474 118M474 24 46 118M46 130 474 238M474 130 46 238M46 250 474 358M474 250 46 358" stroke="#2b2825" strokeWidth="3" />
-      {prateleiras.flatMap(([y, cs], a) => cs.map(([x, w, h, c, b], i) => caixa(x, b ?? y, w, h, c, `${a}-${i}`)))}
-      <rect className="slot" x="429" y="64" width="38" height="52" rx="3" fill="none" stroke="#f0603f" strokeWidth="2.5" strokeDasharray="6 5" />
-      <circle cx="448" cy="90" r="10" fill="#c8371e" />
-      <rect x="443" y="89" width="10" height="2.5" rx="1" fill="#fff" />
-      {[118, 238, 358].map((y) => (
-        <g key={y}>
-          <rect x="28" y={y} width="464" height="12" rx="2" fill="#a39b90" />
-          <rect x="28" y={y} width="464" height="3" rx="1.5" fill="#d9d2c7" />
-          <rect x="28" y={y + 12} width="464" height="5" fill="#000" opacity=".25" />
-        </g>
-      ))}
-      <rect x="32" y="14" width="14" height="372" rx="2" fill="#6d665e" />
-      <rect x="474" y="14" width="14" height="372" rx="2" fill="#6d665e" />
-      <rect x="32" y="14" width="4" height="372" fill="#9a9288" />
-      <rect x="474" y="14" width="4" height="372" fill="#9a9288" />
-    </svg>
   );
 }

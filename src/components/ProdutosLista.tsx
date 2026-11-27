@@ -10,10 +10,10 @@ import { Icone, Medidor, Vazio } from './ui';
 type Filtro = 'todos' | 'repor' | 'zerados';
 type Ordem = 'nome' | 'nivel' | 'valor' | 'categoria';
 
-export function ProdutosLista({ produtos, categorias, podeSaida, filtroInicial, focarBusca }: {
-  produtos: Produto[]; categorias: string[]; podeSaida: boolean; filtroInicial: Filtro; focarBusca: boolean;
+export function ProdutosLista({ produtos, categorias, podeSaida, filtroInicial, focarBusca, buscaInicial = '' }: {
+  produtos: Produto[]; categorias: string[]; podeSaida: boolean; filtroInicial: Filtro; focarBusca: boolean; buscaInicial?: string;
 }) {
-  const [busca, setBusca] = useState('');
+  const [busca, setBusca] = useState(buscaInicial);
   const [categoria, setCategoria] = useState('');
   const [filtro, setFiltro] = useState<Filtro>(filtroInicial);
   const [ordem, setOrdem] = useState<Ordem>('nome');

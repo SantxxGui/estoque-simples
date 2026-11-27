@@ -139,12 +139,12 @@ export function ProdutoForm({ produto, categorias, produtos }: { produto?: Produ
 
         <aside className="form-aside">
           <div className="panel tip">
-            <Icone nome="caixa" tam={22} />
+            <Icone nome="produtos" tam={22} />
             <b>Antes de salvar</b>
             <p className="note" style={{ margin: 0 }}>Confira os campos obrigatórios (*) e defina um estoque mínimo: é ele que dispara o alerta de reposição.</p>
           </div>
           <div className="panel">
-            <div className="ph" style={{ marginBottom: 10 }}><b>Progresso do cadastro</b><span>{progresso}%</span></div>
+            <div className="pc-head"><b>Progresso do cadastro</b><span>{progresso}%</span></div>
             <div className="progress"><i style={{ width: `${progresso}%` }} /></div>
             <p className="note" style={{ margin: '10px 0 0' }}>{progresso === 100 ? 'Tudo pronto para salvar.' : `Faltam ${obrigatorios.length - preenchidos} campo${obrigatorios.length - preenchidos > 1 ? 's' : ''} obrigatório${obrigatorios.length - preenchidos > 1 ? 's' : ''}.`}</p>
           </div>

@@ -32,28 +32,28 @@ export function LoginForm({ voltar, demos, senhaDemo }: { voltar: string; demos:
 
   return (
     <>
-      <form onSubmit={enviar} noValidate>
+      <form className="lg-form" onSubmit={enviar} noValidate>
         <label className="f">E-mail
           <input className={`inp${erro ? ' bad' : ''}`} type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="nome@empresa.com" required />
         </label>
         <label className="f">Senha
-          <input className={`inp${erro ? ' bad' : ''}`} type="password" autoComplete="current-password" value={senha} onChange={(e) => setSenha(e.target.value)} required />
+          <input className={`inp${erro ? ' bad' : ''}`} type="password" autoComplete="current-password" value={senha} onChange={(e) => setSenha(e.target.value)} placeholder="Digite sua senha" required />
         </label>
-        <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-          <label className="tog" style={{ flex: '0 0 auto' }}><input type="checkbox" checked={lembrar} onChange={(e) => setLembrar(e.target.checked)} />Lembrar de mim</label>
-          <button type="button" className="btn ghost sm" style={{ flex: '0 0 auto' }} onClick={() => setEsqueci((v) => !v)}>Esqueci minha senha</button>
+        <div className="lg-opts">
+          <label className="check"><input type="checkbox" checked={lembrar} onChange={(e) => setLembrar(e.target.checked)} />Lembrar de mim</label>
+          <button type="button" className="text-action" onClick={() => setEsqueci((v) => !v)}>Esqueci minha senha</button>
         </div>
         {esqueci && <p className="note" role="status" style={{ margin: 0 }}>Peça uma nova senha ao administrador. Ele redefine em <b>Configurações → Usuários</b>.</p>}
         {erro && <p className="err" role="alert" style={{ margin: 0 }}>{erro}</p>}
-        <button className="btn dark go" type="submit" disabled={enviando}>{enviando ? 'Entrando…' : 'Entrar no sistema'}</button>
+        <button className="btn pri go" type="submit" disabled={enviando}>{enviando ? 'Entrando…' : 'Entrar no sistema'}</button>
       </form>
       {demos.length > 0 && (
         <div className="demo">
-          <p>Contas de demonstração (senha <b>{senhaDemo}</b>). Toque para entrar:</p>
+          <p>Contas de demonstração · senha <b>{senhaDemo}</b> · toque para entrar</p>
           <div className="demo-list">
             {demos.map((u) => (
               <button key={u.id} type="button" className="person" disabled={enviando} onClick={() => { setEmail(u.email); setSenha(senhaDemo); entrar(u.email, senhaDemo); }}>
-                <Avatar nome={u.nome} cor={u.cor} tam={40} />
+                <Avatar nome={u.nome} tam={36} />
                 <div><b>{u.nome}</b><span className="sub">{PAPEIS[u.papel]} · {u.email}</span></div>
                 <Icone nome="seta" />
               </button>

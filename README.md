@@ -130,7 +130,7 @@ O sistema mantém as telas, os nomes e os fluxos do protótipo de baixa fidelida
 
 **Interface**
 - Responsiva: barra lateral no computador; barra inferior e botão flutuante de baixa no celular
-- Tema claro e escuro automático (segue o sistema)
+- Visual do protótipo do Figma: verde `#234e3e`, marca em verde-limão, fonte Inter, barra lateral com "MENU PRINCIPAL" e topo com busca de produtos
 - Atalhos: `Ctrl + K` baixa rápida · `/` buscar produtos · `N` novo produto · `Esc` fechar
 
 ---

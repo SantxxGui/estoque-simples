@@ -34,8 +34,9 @@ export function MovimentacoesLista({ movimentacoes, pessoas, tipoNovo, agora }: 
     <>
       <div className="head">
         <div>
-          <p className="kick">{plural(lista.length, 'registro', 'registros')} · {plural(cont.saida, 'saída', 'saídas')} · {plural(cont.entrada, 'entrada', 'entradas')} · {plural(cont.ajuste, 'ajuste', 'ajustes')}</p>
+          <p className="kick">Histórico do estoque</p>
           <h1>Movimentações</h1>
+          <p className="lead">{plural(lista.length, 'registro', 'registros')} · {plural(cont.saida, 'saída', 'saídas')} · {plural(cont.entrada, 'entrada', 'entradas')} · {plural(cont.ajuste, 'ajuste', 'ajustes')}</p>
         </div>
         <div className="acts">
           <a className="btn" href={csv} download><Icone nome="baixar" tam={18} />Exportar CSV</a>

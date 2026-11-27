@@ -1,14 +1,18 @@
 'use client';
+/**
+ * Estrutura da área logada, no layout do protótipo do Figma:
+ * barra lateral branca (marca, MENU PRINCIPAL, perfil) + topo com busca e status.
+ */
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { PAPEIS, pode } from '@/lib/permissoes';
 import type { UsuarioPublico } from '@/lib/types';
 import { MovProvider, useMovimentar, type ProdutoResumo } from './Movimentar';
 import { ToastProvider } from './Toasts';
 import { Avatar, Icone, Logo, type NomeIcone } from './ui';
 
-// Mesma navegação do protótipo de baixa fidelidade (Visão geral, Produtos, Novo item, Relatórios) + Movimentações e Configurações.
+// Mesma navegação do protótipo (Visão geral, Produtos, Novo item, Relatórios) + Movimentações e Configurações.
 const NAV: { href: string; rotulo: string; curto: string; icone: NomeIcone; soDesktop?: boolean }[] = [
   { href: '/painel', rotulo: 'Visão geral', curto: 'Início', icone: 'painel' },
   { href: '/produtos', rotulo: 'Produtos', curto: 'Produtos', icone: 'produtos' },
@@ -35,6 +39,7 @@ function Estrutura({ usuario, alertas, children }: Props) {
   const router = useRouter();
   const { abrir } = useMovimentar();
   const [saindo, setSaindo] = useState(false);
+  const [busca, setBusca] = useState('');
   const [mac, setMac] = useState(false);
   const podeBaixa = pode(usuario.papel, 'saida');
   const ativo = (href: string) =>
@@ -48,12 +53,18 @@ function Estrutura({ usuario, alertas, children }: Props) {
     const h = (e: KeyboardEvent) => {
       const alvo = e.target as HTMLElement;
       if (/^(INPUT|TEXTAREA|SELECT)$/.test(alvo.tagName) || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('.scrim')) return;
-      if (e.key === '/') { e.preventDefault(); router.push('/produtos?buscar=1'); }
+      if (e.key === '/') { e.preventDefault(); (document.getElementById('busca-global') as HTMLInputElement | null)?.focus(); }
       else if (e.key.toLowerCase() === 'n' && pode(usuario.papel, 'produto')) { e.preventDefault(); router.push('/produtos/novo'); }
     };
     window.addEventListener('keydown', h);
     return () => window.removeEventListener('keydown', h);
   }, [router, usuario.papel]);
+
+  function buscar(e: FormEvent) {
+    e.preventDefault();
+    router.push(`/produtos?q=${encodeURIComponent(busca.trim())}`);
+    setBusca('');
+  }
 
   async function sair() {
     setSaindo(true);
@@ -65,13 +76,9 @@ function Estrutura({ usuario, alertas, children }: Props) {
   return (
     <div className="app">
       <aside className="side">
-        <Link className="brand" href="/painel"><Logo /><span>Estoque Simples</span></Link>
-        {podeBaixa && (
-          <button type="button" className="btn pri" onClick={() => abrir('saida')}>
-            <Icone nome="saida" tam={18} />Baixa rápida<kbd>{mac ? '⌘' : 'Ctrl'} K</kbd>
-          </button>
-        )}
-        <nav className="nav" aria-label="Seções">
+        <Link className="brand" href="/painel"><Logo /></Link>
+        <nav className="nav" aria-label="Menu principal">
+          <div className="nav-label">MENU PRINCIPAL</div>
           {menu.map((n) => (
             <Link key={n.href} href={n.href} aria-current={ativo(n.href) ? 'page' : undefined}>
               <Icone nome={n.icone} /><span>{n.rotulo}</span>
@@ -79,20 +86,34 @@ function Estrutura({ usuario, alertas, children }: Props) {
             </Link>
           ))}
         </nav>
-        <div className="side-foot">
-          <span className="sync"><i />Dados salvos no servidor</span>
-          <div className="who">
-            <Avatar nome={usuario.nome} cor={usuario.cor} tam={36} />
-            <div>{usuario.nome}<span className="sub">{PAPEIS[usuario.papel]}</span></div>
-            <button type="button" className="btn icon ghost sm" onClick={sair} disabled={saindo} title="Sair" aria-label="Sair"><Icone nome="sair" tam={18} /></button>
-          </div>
+        <div className="profile">
+          <Avatar nome={usuario.nome} />
+          <div><strong>{usuario.nome}</strong><small>{PAPEIS[usuario.papel]}</small></div>
+          <button type="button" className="btn icon ghost sm" onClick={sair} disabled={saindo} title="Sair" aria-label="Sair"><Icone nome="sair" tam={18} /></button>
         </div>
       </aside>
-      <header className="topbar">
-        <Link className="brand" href="/painel"><Logo /><span>Estoque Simples</span></Link>
-        <Link className="me" href="/configuracoes" aria-label="Meu perfil"><Avatar nome={usuario.nome} cor={usuario.cor} tam={34} /></Link>
-      </header>
-      <main>{children}</main>
+
+      <div className="workspace">
+        <header className="topbar">
+          <Link className="brand mobile-only" href="/painel" aria-label="Estoque Simples"><Logo /></Link>
+          <form className="tsearch" onSubmit={buscar} role="search">
+            <Icone nome="busca" tam={18} />
+            <input id="busca-global" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar produto..." aria-label="Buscar produto" autoComplete="off" />
+          </form>
+          <div className="topbar-right">
+            {podeBaixa && (
+              <button type="button" className="btn pri sm desktop-only" onClick={() => abrir('saida')}>
+                <Icone nome="saida" tam={16} />Baixa rápida<kbd>{mac ? '⌘' : 'Ctrl'} K</kbd>
+              </button>
+            )}
+            <span className="status-dot" />
+            <span className="status-txt">Sistema atualizado</span>
+            <Link href="/configuracoes" aria-label="Meu perfil"><Avatar nome={usuario.nome} tam={32} /></Link>
+          </div>
+        </header>
+        <main className="content">{children}</main>
+      </div>
+
       <nav className="bnav" aria-label="Seções">
         {NAV.filter((n) => !n.soDesktop).map((n) => (
           <Link key={n.href} href={n.href} aria-current={ativo(n.href) ? 'page' : undefined}>

@@ -2,11 +2,11 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { BotaoMov } from '@/components/Movimentar';
 import { LinhaMov } from '@/components/LinhaMov';
-import { Icone, Medidor, Vazio } from '@/components/ui';
+import { Icone, Medidor, TagStatus, Vazio } from '@/components/ui';
 import { exigirUsuario } from '@/lib/auth';
 import { lerBanco } from '@/lib/db';
-import { maisRetirados, movimentacoesPorDia, precisaRepor, razaoMinimo, valorEmEstoque } from '@/lib/estoque';
-import { DIA, dinheiro, fmtDiaLongo, fmtDiaNumero, fmtDiaRelativo, inicioDoDia, numero, primeiroNome } from '@/lib/format';
+import { maisRetirados, movimentacoesPorDia, precisaRepor, razaoMinimo } from '@/lib/estoque';
+import { fmtDiaLongo, fmtDiaNumero, fmtDiaRelativo, fmtQuando, numero, plural } from '@/lib/format';
 import { pode } from '@/lib/permissoes';
 
 export const metadata: Metadata = { title: 'Visão geral' };
@@ -17,11 +17,11 @@ const teto = (v: number) => {
   return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * e;
 };
 
+/** Tela "Visão geral" do protótipo: métricas, Produtos recentes e Ações rápidas. */
 export default async function Painel() {
   const usuario = await exigirUsuario();
   const banco = await lerBanco();
   const agora = Date.now();
-  const hoje = inicioDoDia(agora);
   const produtos = banco.produtos;
   const movs = [...banco.movimentacoes].sort((a, b) => b.data - a.data);
 
@@ -30,53 +30,108 @@ export default async function Painel() {
   const baixos = repor.length - zerados;
   const inicioMes = Date.parse(`${new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit' }).format(agora)}-01T00:00:00-03:00`);
   const novosNoMes = produtos.filter((p) => p.criadoEm >= inicioMes).length;
-  const valor = produtos.reduce((s, p) => s + valorEmEstoque(p), 0);
   const unidades = produtos.reduce((s, p) => s + p.quantidade, 0);
-  const deHoje = movs.filter((m) => m.data >= hoje);
-  const saidasHoje = deHoje.filter((m) => m.tipo === 'saida').length;
-  const entradasHoje = deHoje.filter((m) => m.tipo === 'entrada').length;
-  const semana = movs.filter((m) => m.tipo === 'saida' && m.data < hoje && m.data >= hoje - 7 * DIA);
-  const diasUteis = new Set(semana.map((m) => inicioDoDia(m.data))).size;
-  const media = diasUteis ? semana.length / diasUteis : 0;
+
+  // Produtos recentes: os que tiveram a movimentação mais recente
+  const ultimaMov = new Map<string, number>();
+  for (const m of movs) if (!ultimaMov.has(m.produtoId)) ultimaMov.set(m.produtoId, m.data);
+  const recentes = [...produtos].sort((a, b) => (ultimaMov.get(b.id) ?? b.atualizadoEm) - (ultimaMov.get(a.id) ?? a.atualizadoEm)).slice(0, 6);
 
   const dias = movimentacoesPorDia(movs, 14, agora);
   const max = teto(Math.max(1, ...dias.map((d) => Math.max(d.entradas, d.saidas))));
   const totalEntradas = dias.reduce((s, d) => s + d.entradas, 0);
   const totalSaidas = dias.reduce((s, d) => s + d.saidas, 0);
-  const top = maisRetirados(movs, 30, agora).slice(0, 8);
+  const top = maisRetirados(movs, 30, agora).slice(0, 6);
   const topMax = Math.max(1, ...top.map((t) => t.quantidade));
-
-  const titulo = repor.length ? `${repor.length} ${repor.length > 1 ? 'itens precisam' : 'item precisa'} de reposição` : 'Estoque em dia, nada para repor';
   const podeEntrada = pode(usuario.papel, 'entrada');
 
   return (
     <>
       <div className="head">
         <div>
-          <p className="kick">Visão geral · Olá, {primeiroNome(usuario.nome)} · {fmtDiaLongo(agora)}</p>
-          <h1>{titulo}</h1>
+          <p className="kick">{fmtDiaLongo(agora).toUpperCase()}</p>
+          <h1>Visão geral</h1>
+          <p className="lead">Acompanhe os principais números do seu estoque.</p>
         </div>
         <div className="acts">
-          {pode(usuario.papel, 'produto') && <Link className="btn" href="/produtos/novo"><Icone nome="mais" tam={18} />Cadastrar item</Link>}
-          {pode(usuario.papel, 'saida') && <BotaoMov tipo="saida" className="btn pri"><Icone nome="saida" tam={18} />Baixa rápida</BotaoMov>}
+          {pode(usuario.papel, 'produto') && <Link className="btn pri" href="/produtos/novo"><Icone nome="mais" tam={18} />Cadastrar item</Link>}
         </div>
       </div>
 
-      <div className="kpis">
-        <Link className="kpi" href="/produtos"><div className="l">Total de produtos</div><div className="v">{produtos.length}</div><div className="s">{novosNoMes ? `+${novosNoMes} este mês` : `${numero(unidades)} unidades`}</div></Link>
-        <Link className={`kpi${baixos ? ' warn' : ''}`} href="/produtos?filtro=repor"><div className="l">Estoque baixo</div><div className="v">{baixos}</div><div className="s">Requer atenção</div></Link>
-        <Link className={`kpi${zerados ? ' alert' : ''}`} href="/produtos?filtro=zerados"><div className="l">Sem estoque</div><div className="v">{zerados}</div><div className="s">Reposição necessária</div></Link>
-        <div className="kpi"><div className="l">Valor em estoque</div><div className="v">{dinheiro(valor)}</div><div className="s">hoje: {saidasHoje} {saidasHoje === 1 ? 'saída' : 'saídas'} · {entradasHoje} {entradasHoje === 1 ? 'entrada' : 'entradas'} · média {numero(Number(media.toFixed(1)))} saídas/dia</div></div>
+      {repor.length > 0 && (
+        <div className="aviso">
+          <Icone nome="caixa" tam={18} />
+          <span><b>{plural(repor.length, 'item precisa', 'itens precisam')} de reposição.</b> O alerta é gerado quando o saldo chega ao estoque mínimo.</span>
+          <Link className="link" href="/relatorios?aba=reposicao">Ver lista de compras <Icone nome="seta" tam={14} /></Link>
+        </div>
+      )}
+
+      <section className="metrics">
+        <Link className="metric" href="/produtos">
+          <span className="metric-ic"><Icone nome="caixa" /></span>
+          <div><span>Total de produtos</span><strong>{produtos.length}</strong><small>{novosNoMes ? `+${novosNoMes} este mês` : `${numero(unidades)} unidades em estoque`}</small></div>
+        </Link>
+        <Link className="metric" href="/produtos?filtro=repor">
+          <span className="metric-ic warn"><Icone nome="relatorios" /></span>
+          <div><span>Estoque baixo</span><strong>{baixos}</strong><small className="warn">Requer atenção</small></div>
+        </Link>
+        <Link className="metric" href="/produtos?filtro=zerados">
+          <span className="metric-ic danger"><Icone nome="prancheta" /></span>
+          <div><span>Sem estoque</span><strong>{zerados}</strong><small className="danger">Reposição necessária</small></div>
+        </Link>
+      </section>
+
+      <div className="dash-grid">
+        <section className="panel flush">
+          <div className="ph"><div><h2>Produtos recentes</h2><span>Últimas atualizações no estoque</span></div><Link className="link" href="/produtos">Ver produtos <Icone nome="seta" tam={14} /></Link></div>
+          <div className="scroll">
+            <table className="tbl stack">
+              <thead><tr><th>Produto</th><th>Estoque</th><th>Status</th><th className="num">Atualizado</th></tr></thead>
+              <tbody>
+                {recentes.map((p) => (
+                  <tr key={p.id}>
+                    <td><Link className="plink" href={`/produtos/${p.id}`}>{p.nome}</Link><span className="sub">#{p.sku}</span></td>
+                    <td data-l="Estoque">{numero(p.quantidade)} {p.unidade}.</td>
+                    <td data-l="Status"><TagStatus produto={p} /></td>
+                    <td className="num t" data-l="Atualizado">{fmtQuando(ultimaMov.get(p.id) ?? p.atualizadoEm, agora)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section className="panel flush qa">
+          <div className="ph"><div><h2>Ações rápidas</h2><span>Acesse os atalhos mais usados</span></div></div>
+          {pode(usuario.papel, 'produto') && (
+            <Link className="qa-item" href="/produtos/novo">
+              <span className="metric-ic"><Icone nome="mais" /></span>
+              <span><strong>Novo produto</strong><small>Cadastre um item no estoque</small></span>
+              <Icone nome="seta" tam={18} />
+            </Link>
+          )}
+          {pode(usuario.papel, 'saida') && (
+            <BotaoMov tipo="saida" className="qa-item">
+              <span className="metric-ic"><Icone nome="saida" /></span>
+              <span><strong>Registrar baixa</strong><small>Saída de item em 3 cliques</small></span>
+              <Icone nome="seta" tam={18} />
+            </BotaoMov>
+          )}
+          <Link className="qa-item" href="/relatorios">
+            <span className="metric-ic"><Icone nome="relatorios" /></span>
+            <span><strong>Gerar relatório</strong><small>Exporte os dados do período</small></span>
+            <Icone nome="seta" tam={18} />
+          </Link>
+        </section>
       </div>
 
       <div className="g2">
         <section className="panel chartp">
           <div className="ph">
-            <h2>Movimentações por dia</h2>
+            <div><h2>Movimentações por dia</h2><span>Últimos 14 dias</span></div>
             <div className="legend">
-              <span><i className="sw" style={{ background: 'var(--ink)' }} />Entradas <b>{totalEntradas}</b></span>
-              <span><i className="sw" style={{ background: 'var(--brick)' }} />Saídas <b>{totalSaidas}</b></span>
-              <span>últimos 14 dias</span>
+              <span><i className="sw" style={{ background: 'var(--brand)' }} />Entradas <b>{totalEntradas}</b></span>
+              <span><i className="sw" style={{ background: 'var(--danger)' }} />Saídas <b>{totalSaidas}</b></span>
             </div>
           </div>
           <div className="chart">
@@ -97,13 +152,13 @@ export default async function Painel() {
 
         <section className="panel">
           <div className="ph">
-            <h2>Repor agora</h2>
+            <div><h2>Repor agora</h2><span>Itens no estoque mínimo ou abaixo</span></div>
             {repor.length > 0 && <Link className="link" href="/relatorios?aba=reposicao">Lista de compras <Icone nome="seta" tam={14} /></Link>}
           </div>
           {repor.length ? (
             <>
               <ul className="rep">
-                {repor.slice(0, 6).map((p) => (
+                {repor.slice(0, 5).map((p) => (
                   <li key={p.id}>
                     <div><Link className="plink" href={`/produtos/${p.id}`}><b>{p.nome}</b></Link><span className="sub">{numero(p.quantidade)} de {numero(p.minimo)} {p.unidade} · {p.localizacao}</span></div>
                     <Medidor produto={p} />
@@ -111,7 +166,7 @@ export default async function Painel() {
                   </li>
                 ))}
               </ul>
-              {repor.length > 6 && <p className="note" style={{ margin: '12px 0 0' }}>e mais {repor.length - 6} na lista de compras.</p>}
+              {repor.length > 5 && <p className="note" style={{ margin: '12px 0 0' }}>e mais {repor.length - 5} na lista de compras.</p>}
             </>
           ) : <Vazio titulo="Tudo acima do mínimo" texto="Nenhum produto precisa de reposição agora." />}
         </section>
@@ -119,16 +174,16 @@ export default async function Painel() {
 
       <div className="g2">
         <section className="panel">
-          <div className="ph"><h2>Últimas movimentações</h2><Link className="link" href="/movimentacoes">Ver histórico <Icone nome="seta" tam={14} /></Link></div>
+          <div className="ph"><div><h2>Últimas movimentações</h2><span>Entradas, saídas e ajustes</span></div><Link className="link" href="/movimentacoes">Ver histórico <Icone nome="seta" tam={14} /></Link></div>
           {movs.length ? (
             <table className="tbl ledger short">
               <thead><tr><th>Quando</th><th>Tipo</th><th>Produto</th><th className="num">Qtd.</th><th>Por</th></tr></thead>
-              <tbody>{movs.slice(0, 7).map((m) => <LinhaMov key={m.id} m={m} agora={agora} />)}</tbody>
+              <tbody>{movs.slice(0, 6).map((m) => <LinhaMov key={m.id} m={m} agora={agora} />)}</tbody>
             </table>
           ) : <Vazio titulo="Nenhuma movimentação ainda" texto="Use a baixa rápida para registrar a primeira saída." />}
         </section>
         <section className="panel">
-          <div className="ph"><h2>Mais retirados</h2><span>últimos 30 dias</span></div>
+          <div className="ph"><div><h2>Mais retirados</h2><span>Últimos 30 dias</span></div></div>
           {top.length ? (
             <div className="bars">
               {top.map((t) => (
