@@ -50,6 +50,7 @@ export default async function FichaProduto({ params }: Props) {
             <div><dt>Cobertura</dt><dd className={cobertura !== null && cobertura < 7 ? 'st-zerado' : ''}>{cobertura === null ? 'sem consumo' : cobertura < 1 ? 'acabou' : `${numero(Math.floor(cobertura))} dias`}</dd></div>
             <div><dt>Cadastrado em</dt><dd>{fmtData(p.criadoEm)}</dd></div>
           </dl>
+          {p.observacoes && <p className="note" style={{ margin: '16px 0 0' }}><b>Observações:</b> {p.observacoes}</p>}
         </section>
         <section className="panel">
           <div className="ph"><h2>Ficha de estoque (Kardex)</h2><span>{movs.length} {movs.length === 1 ? 'movimentação' : 'movimentações'}</span></div>

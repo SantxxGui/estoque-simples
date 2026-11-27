@@ -95,8 +95,8 @@ export function MovProvider({ produtos, recentes, papel, children }: { produtos:
       return { quantidade: Math.abs(delta), delta, depois: c };
     }
     const q = lerNumero(e.qtd);
-    if (!(q > 0)) return { erro: 'Informe uma quantidade maior que zero.' };
-    if (e.tipo === 'saida' && q > produto.quantidade) return { erro: `Só há ${numero(produto.quantidade)} ${produto.unidade} em estoque.` };
+    if (!(q > 0)) return { erro: 'A quantidade precisa ser maior que zero' };
+    if (e.tipo === 'saida' && q > produto.quantidade) return { erro: `Saldo insuficiente: há ${numero(produto.quantidade)} ${produto.unidade} em estoque.` };
     const delta = e.tipo === 'saida' ? -q : q;
     return { quantidade: q, delta, depois: arred(produto.quantidade + delta) };
   }, [e, produto]);
@@ -129,12 +129,11 @@ export function MovProvider({ produtos, recentes, papel, children }: { produtos:
       const corpo = e.tipo === 'ajuste'
         ? { tipo: e.tipo, produtoId: produto.id, novoSaldo: calculo.depois, observacao: e.obs }
         : { tipo: e.tipo, produtoId: produto.id, quantidade: calculo.quantidade, observacao: e.obs };
-      const r = await api<{ movimentacao: Movimentacao; produto: Produto }>('/api/movimentacoes', 'POST', corpo);
-      const st = statusDe(r.produto);
-      const aviso = e.tipo === 'saida' && st !== 'ok' ? (st === 'zerado' ? ' · o item zerou' : ' · chegou ao mínimo') : '';
+      const r = await api<{ movimentacao: Movimentacao; produto: Produto; alertaReposicao: boolean }>('/api/movimentacoes', 'POST', corpo);
+      const aviso = r.alertaReposicao ? ' · alerta de reposição gerado' : '';
       fechar();
       router.refresh();
-      toast(`${ROTULO_TIPO[e.tipo]} de ${numero(r.movimentacao.quantidade)} ${produto.unidade} · ${produto.nome}${aviso}`, {
+      toast(`Movimentação registrada · ${produto.nome}: novo saldo ${numero(r.produto.quantidade)} ${produto.unidade}${aviso}`, {
         acao: { rotulo: 'Desfazer', fn: () => desfazer(r.movimentacao.id) },
       });
     } catch (err) {
@@ -144,7 +143,7 @@ export function MovProvider({ produtos, recentes, papel, children }: { produtos:
     }
   }
 
-  const titulo = e?.tipo === 'saida' ? 'Baixa de item' : e?.tipo === 'entrada' ? 'Entrada de item' : 'Ajuste de saldo';
+  const titulo = 'Registrar movimentação';
   const stDepois = calculo && !('erro' in calculo) && produto ? statusDe({ quantidade: calculo.depois, minimo: produto.minimo }) : 'ok';
 
   return (
@@ -239,9 +238,9 @@ export function MovProvider({ produtos, recentes, papel, children }: { produtos:
                   </div>
                 ) : null}
                 <label className="f">
-                  <span>{e.tipo === 'saida' ? 'Destino ou motivo' : e.tipo === 'entrada' ? 'Nota fiscal ou fornecedor' : 'Motivo do ajuste'} <span className="sub" style={{ display: 'inline' }}>(opcional)</span></span>
+                  <span>Motivo <span className="sub" style={{ display: 'inline' }}>(opcional)</span></span>
                   <input className="inp" value={e.obs} maxLength={160} onChange={(ev) => atualizar({ obs: ev.target.value })} autoComplete="off"
-                    placeholder={e.tipo === 'saida' ? 'Ex.: Laboratório de informática' : e.tipo === 'entrada' ? 'Ex.: NF 41230' : 'Ex.: Contagem do inventário'} />
+                    placeholder={e.tipo === 'saida' ? 'Ex.: Retirada para o laboratório de informática' : e.tipo === 'entrada' ? 'Ex.: Compra, NF 41230' : 'Ex.: Contagem do inventário'} />
                 </label>
                 {erro && <div className="prev bad">{erro}</div>}
                 <button type="submit" className={`btn go ${e.tipo === 'saida' ? 'pri' : 'dark'}`} disabled={!calculo || 'erro' in calculo || enviando}>

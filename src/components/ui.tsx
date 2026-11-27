@@ -2,7 +2,7 @@
  * Componentes visuais simples, sem estado. Funcionam em Server e Client Components.
  */
 import type { ReactNode } from 'react';
-import { ROTULO_TIPO, statusDe } from '@/lib/estoque';
+import { ROTULO_STATUS, ROTULO_TIPO, statusDe } from '@/lib/estoque';
 import { iniciais, numero } from '@/lib/format';
 import type { Produto, TipoMovimentacao } from '@/lib/types';
 
@@ -80,9 +80,7 @@ export function TagTipo({ tipo }: { tipo: TipoMovimentacao }) {
 
 export function TagStatus({ produto }: { produto: Pick<Produto, 'quantidade' | 'minimo'> }) {
   const s = statusDe(produto);
-  if (s === 'zerado') return <span className="tag zerado">Zerado</span>;
-  if (s === 'baixo') return <span className="tag baixo">Repor</span>;
-  return <span className="tag">Em dia</span>;
+  return <span className={`tag ${s === 'ok' ? 'emdia' : s}`}>{ROTULO_STATUS[s]}</span>;
 }
 
 export function Vazio({ titulo, texto, children }: { titulo: string; texto: string; children?: ReactNode }) {

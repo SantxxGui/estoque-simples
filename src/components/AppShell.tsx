@@ -8,9 +8,11 @@ import { MovProvider, useMovimentar, type ProdutoResumo } from './Movimentar';
 import { ToastProvider } from './Toasts';
 import { Avatar, Icone, Logo, type NomeIcone } from './ui';
 
-const NAV: { href: string; rotulo: string; curto: string; icone: NomeIcone }[] = [
-  { href: '/painel', rotulo: 'Painel', curto: 'Painel', icone: 'painel' },
+// Mesma navegação do protótipo de baixa fidelidade (Visão geral, Produtos, Novo item, Relatórios) + Movimentações e Configurações.
+const NAV: { href: string; rotulo: string; curto: string; icone: NomeIcone; soDesktop?: boolean }[] = [
+  { href: '/painel', rotulo: 'Visão geral', curto: 'Início', icone: 'painel' },
   { href: '/produtos', rotulo: 'Produtos', curto: 'Produtos', icone: 'produtos' },
+  { href: '/produtos/novo', rotulo: 'Novo item', curto: 'Novo', icone: 'mais', soDesktop: true },
   { href: '/movimentacoes', rotulo: 'Movimentações', curto: 'Histórico', icone: 'movs' },
   { href: '/relatorios', rotulo: 'Relatórios', curto: 'Relatórios', icone: 'relatorios' },
   { href: '/configuracoes', rotulo: 'Configurações', curto: 'Ajustes', icone: 'config' },
@@ -35,7 +37,9 @@ function Estrutura({ usuario, alertas, children }: Props) {
   const [saindo, setSaindo] = useState(false);
   const [mac, setMac] = useState(false);
   const podeBaixa = pode(usuario.papel, 'saida');
-  const ativo = (href: string) => pathname === href || pathname.startsWith(href + '/');
+  const ativo = (href: string) =>
+    href === '/produtos' ? pathname === href || (pathname.startsWith('/produtos/') && pathname !== '/produtos/novo') : pathname === href || pathname.startsWith(href + '/');
+  const menu = NAV.filter((n) => n.href !== '/produtos/novo' || pode(usuario.papel, 'produto'));
 
   useEffect(() => setMac(/Mac|iPhone|iPad/.test(navigator.userAgent)), []);
 
@@ -68,7 +72,7 @@ function Estrutura({ usuario, alertas, children }: Props) {
           </button>
         )}
         <nav className="nav" aria-label="Seções">
-          {NAV.map((n) => (
+          {menu.map((n) => (
             <Link key={n.href} href={n.href} aria-current={ativo(n.href) ? 'page' : undefined}>
               <Icone nome={n.icone} /><span>{n.rotulo}</span>
               {n.href === '/produtos' && alertas > 0 && <em title="Itens para repor">{alertas}</em>}
@@ -90,7 +94,7 @@ function Estrutura({ usuario, alertas, children }: Props) {
       </header>
       <main>{children}</main>
       <nav className="bnav" aria-label="Seções">
-        {NAV.map((n) => (
+        {NAV.filter((n) => !n.soDesktop).map((n) => (
           <Link key={n.href} href={n.href} aria-current={ativo(n.href) ? 'page' : undefined}>
             <Icone nome={n.icone} tam={22} /><span>{n.curto}</span>
           </Link>

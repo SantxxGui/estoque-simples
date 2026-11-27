@@ -14,12 +14,15 @@ export async function api<T = unknown>(url: string, metodo: 'GET' | 'POST' | 'PA
       body: corpo === undefined ? undefined : JSON.stringify(corpo),
     });
   } catch {
-    throw new ErroCliente('Sem conexão com o servidor.', 0);
+    throw new ErroCliente('Sem conexão com o servidor. Nada foi alterado; tente novamente.', 0);
   }
   const dados = await res.json().catch(() => ({}));
   if (!res.ok) {
-    if (res.status === 401 && !url.startsWith('/api/auth') && typeof window !== 'undefined') window.location.href = '/login';
-    throw new ErroCliente(dados?.erro ?? 'Algo deu errado.', res.status, dados?.campos ?? {});
+    if (res.status === 401 && !url.startsWith('/api/auth') && typeof window !== 'undefined') {
+      window.location.href = `/login?voltar=${encodeURIComponent(window.location.pathname + window.location.search)}`;
+    }
+    const msg = res.status >= 500 ? 'Não foi possível salvar. Nada foi alterado; tente novamente.' : dados?.erro ?? 'Algo deu errado.';
+    throw new ErroCliente(msg, res.status, dados?.campos ?? {});
   }
   return dados as T;
 }

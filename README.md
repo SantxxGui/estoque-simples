@@ -52,11 +52,47 @@ Se preferir criar à mão (**New + → Web Service**): Runtime **Node**, Build C
 
 ---
 
+## Documentação do projeto
+
+- **Protótipo navegável de baixa fidelidade (Figma):** [abrir no Figma](https://www.figma.com/make/Y5eHksCgFaUootBqjl5jF9/Naveg%C3%A1vel-prot%C3%B3tipo-de-baixa-fidelidade?p=f&t=JZaTanlY8ur84qtS-0)
+- **Diagrama de atividades — Registrar movimentação de estoque:** [`docs/diagrama-de-atividades.pdf`](docs/diagrama-de-atividades.pdf)
+
+### Do protótipo ao sistema
+
+O sistema mantém as telas, os nomes e os fluxos do protótipo de baixa fidelidade, com o visual final e funcionalidades a mais.
+
+| Protótipo (Figma) | No sistema |
+|---|---|
+| Login: e-mail, senha, "Lembrar de mim", "Esqueci minha senha", "Entrar no sistema" | `/login`. "Lembrar de mim" mantém a sessão por 30 dias; "Esqueci minha senha" orienta a pedir ao administrador (Configurações → Usuários) |
+| Menu: Visão geral, Produtos, Novo item, Relatórios | Mesmo menu, mais Movimentações e Configurações |
+| Visão geral: Total de produtos, Estoque baixo, Sem estoque, botão "Cadastrar item" | `/painel`: os mesmos três indicadores (clicáveis) + valor em estoque, gráfico de 14 dias, "Repor agora" e últimas movimentações |
+| Status "Em estoque", "Estoque baixo", "Sem estoque" | Mesmos rótulos em todas as telas |
+| Cadastrar novo item: 01 Informações básicas, 02 Controle de estoque, Observações, "Antes de salvar", "Progresso do cadastro" | `/produtos/novo`: mesmas seções e cartões, com o progresso calculado pelos campos obrigatórios preenchidos |
+| Relatórios: tipo (Posição atual, Movimentações, Itens críticos), data inicial e final, "Gerar relatório", "Exportar PDF", Distribuição por categoria, Resumo do período | `/relatorios` → aba **Gerar relatório**: tudo isso com dados reais; "Exportar PDF" abre a impressão do navegador (Salvar como PDF) e Movimentações também exporta CSV |
+| Mensagem "Produto salvo com sucesso" | Mesmo aviso após cadastrar |
+
+### Diagrama de atividades → implementação
+
+| Etapa do diagrama | Onde está |
+|---|---|
+| Fazer login / "E-mail ou senha incorretos" | `api/auth/login` e `LoginForm.tsx`: o usuário continua na tela de login |
+| Abrir o produto e clicar em "Registrar movimentação" | Botão na ficha do produto (`ProdutoAcoes.tsx`); também pela Baixa rápida (`Ctrl + K`) |
+| Escolher tipo, quantidade e motivo | Janela `Movimentar.tsx`: Saída / Entrada / Ajuste, quantidade e campo **Motivo** |
+| Quantidade válida? → "A quantidade precisa ser maior que zero" | Validação na tela e no servidor (`validacao.ts`); o formulário continua aberto com o que foi digitado |
+| Tipo é Saída? → Saldo suficiente? → "Saldo insuficiente" com o saldo atual | `servicos.ts → registrarMovimentacao` e na própria janela, antes de enviar |
+| Fork/Join: gravar histórico e atualizar saldo | Feitos juntos dentro de `transacao()` (`db.ts`) |
+| Banco salvou? → rollback e erro | Se a gravação falhar, nada é escrito (arquivo temporário + rename) e a tela mostra "Nada foi alterado; tente novamente" com o formulário preenchido |
+| Saldo ≤ estoque mínimo? → gerar alerta de reposição | A API devolve `alertaReposicao`; o aviso aparece e o item entra em "Repor agora", no contador do menu e na lista de compras |
+| Exibir "Movimentação registrada" e o novo saldo | Aviso "Movimentação registrada · novo saldo …", com o botão **Desfazer** |
+| Sessão expirada → volta ao login e refaz | A API responde 401 e o sistema leva ao login; depois de entrar, volta para a mesma tela |
+
+---
+
 ## Funcionalidades
 
-**Painel**
+**Visão geral**
 - Título que já mostra quantos itens precisam de reposição
-- Indicadores: valor total em estoque, saídas e entradas do dia, itens para repor
+- Indicadores: total de produtos, estoque baixo, sem estoque e valor em estoque
 - Gráfico de entradas e saídas dos últimos 14 dias
 - Lista "Repor agora" com barra de nível (o traço marca o estoque mínimo)
 - Últimas movimentações e itens mais retirados em 30 dias
@@ -80,6 +116,7 @@ Se preferir criar à mão (**New + → Web Service**): Runtime **Node**, Build C
 - **Exportar CSV** (abre direto no Excel)
 
 **Relatórios**
+- **Gerar relatório**: posição atual, movimentações ou itens críticos num período, com resumo de entradas e saídas, distribuição por categoria e exportação em PDF/CSV
 - **Movimentação do dia**: totais, itens movimentados, quem movimentou
 - **Reposição**: lista de compras agrupada por fornecedor, com custo estimado (copiar ou baixar .txt)
 - **Consumo e cobertura**: em quantos dias cada item acaba no ritmo atual
@@ -87,7 +124,7 @@ Se preferir criar à mão (**New + → Web Service**): Runtime **Node**, Build C
 
 **Configurações**
 - Perfil e troca de senha
-- Gestão da equipe: adicionar pessoas, mudar perfil, ativar/desativar, redefinir senha
+- Gestão de usuários: adicionar pessoas, mudar perfil, ativar/desativar, redefinir senha
 - Categorias
 - Backup em JSON (sem senhas) e restauração dos dados de exemplo
 
@@ -101,15 +138,17 @@ Se preferir criar à mão (**New + → Web Service**): Runtime **Node**, Build C
 ## Arquitetura
 
 ```
+docs/                        Diagrama de atividades (PDF)
+render.yaml                  Configuração de deploy no Render
 src/
 ├── middleware.ts            Bloqueia páginas e API sem sessão
 ├── app/
 │   ├── login/               Tela de login (pública)
 │   ├── (app)/               Área logada (layout com menu)
-│   │   ├── painel/
+│   │   ├── painel/          Visão geral
 │   │   ├── produtos/        Lista, novo, [id] (ficha), [id]/editar
 │   │   ├── movimentacoes/
-│   │   ├── relatorios/      ?aba=hoje | reposicao | consumo | abc
+│   │   ├── relatorios/      ?aba=gerar | hoje | reposicao | consumo | abc
 │   │   └── configuracoes/
 │   └── api/                 API REST (Route Handlers)
 ├── components/              Componentes de interface (Server e Client)
@@ -183,11 +222,11 @@ Erros voltam como `{ "erro": "mensagem" }` com o status HTTP adequado (401, 403,
 
 ## Roteiro de apresentação (3 minutos)
 
-1. Entre como **Guilherme (Administrador)** e mostre o painel: o título já diz quantos itens precisam de reposição.
+1. Entre como **Guilherme (Administrador)** e mostre a **Visão geral**: o título já diz quantos itens precisam de reposição.
 2. Aperte `Ctrl + K`, digite "papel", tecle `Enter`, ajuste a quantidade e confirme: baixa em 3 passos. Mostre o **Desfazer**.
 3. No painel, clique em **Repor** num item zerado e confirme a entrada sugerida.
-4. Abra um produto e mostre a **ficha Kardex** com o saldo linha a linha.
-5. Relatórios → **Reposição** (lista de compras por fornecedor) e **Curva ABC**.
+4. Abra um produto, clique em **Registrar movimentação** e tente tirar mais do que o saldo: aparece "Saldo insuficiente", como no diagrama de atividades. Mostre a **ficha Kardex** com o saldo linha a linha.
+5. Relatórios → **Gerar relatório** (escolha o tipo e o período, depois Exportar PDF), **Reposição** e **Curva ABC**.
 6. Saia e entre como **Rafael (Colaborador)**: ele só consegue registrar retiradas. A API também bloqueia (403).
 
 ## Próximos passos possíveis

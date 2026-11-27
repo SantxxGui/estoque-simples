@@ -118,5 +118,6 @@ export function proximoSku(categoria: string, produtos: Produto[]) {
   return `${pre}-${String(i).padStart(3, '0')}`;
 }
 
+export const ROTULO_STATUS: Record<StatusEstoque, string> = { ok: 'Em estoque', baixo: 'Estoque baixo', zerado: 'Sem estoque' };
 export const ROTULO_TIPO: Record<Movimentacao['tipo'], string> = { entrada: 'Entrada', saida: 'Saída', ajuste: 'Ajuste' };
 export const UNIDADES = ['un', 'cx', 'pct', 'resma', 'rolo', 'par', 'bloco', 'L', 'kg', 'm'];

@@ -14,6 +14,7 @@ export const esquemaProduto = z.object({
   custo: numeroBr('Informe o custo.').pipe(z.number().min(0, 'O custo não pode ser negativo.')),
   localizacao: texto(40).optional().default(''),
   fornecedor: texto(80).optional().default(''),
+  observacoes: texto(500).optional().default(''),
 });
 
 export const esquemaNovoProduto = esquemaProduto.extend({
@@ -24,13 +25,13 @@ export const esquemaMovimentacao = z.discriminatedUnion('tipo', [
   z.object({
     tipo: z.literal('saida'),
     produtoId: z.string().min(1),
-    quantidade: numeroBr('Informe a quantidade.').pipe(z.number().positive('A quantidade deve ser maior que zero.')),
+    quantidade: numeroBr('A quantidade precisa ser maior que zero').pipe(z.number().positive('A quantidade precisa ser maior que zero')),
     observacao: texto(160).optional().default(''),
   }),
   z.object({
     tipo: z.literal('entrada'),
     produtoId: z.string().min(1),
-    quantidade: numeroBr('Informe a quantidade.').pipe(z.number().positive('A quantidade deve ser maior que zero.')),
+    quantidade: numeroBr('A quantidade precisa ser maior que zero').pipe(z.number().positive('A quantidade precisa ser maior que zero')),
     observacao: texto(160).optional().default(''),
   }),
   z.object({
@@ -44,6 +45,7 @@ export const esquemaMovimentacao = z.discriminatedUnion('tipo', [
 export const esquemaLogin = z.object({
   email: z.string().trim().toLowerCase().email('E-mail inválido.'),
   senha: z.string().min(1, 'Informe a senha.'),
+  lembrar: z.boolean().optional().default(false),
 });
 
 export const esquemaUsuario = z.object({

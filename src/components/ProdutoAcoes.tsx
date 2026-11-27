@@ -32,9 +32,11 @@ export function ProdutoAcoes({ produtoId, nome, papel, temSaldo }: { produtoId: 
 
   return (
     <div className="acts">
-      {pode(papel, 'saida') && temSaldo && <BotaoMov tipo="saida" produtoId={produtoId} className="btn pri"><Icone nome="saida" tam={18} />Saída</BotaoMov>}
-      {pode(papel, 'entrada') && <BotaoMov tipo="entrada" produtoId={produtoId}><Icone nome="entrada" tam={18} />Entrada</BotaoMov>}
-      {pode(papel, 'ajuste') && <BotaoMov tipo="ajuste" produtoId={produtoId}><Icone nome="ajuste" tam={18} />Ajuste</BotaoMov>}
+      {pode(papel, 'saida') && (
+        <BotaoMov tipo={temSaldo || !pode(papel, 'entrada') ? 'saida' : 'entrada'} produtoId={produtoId} className="btn pri">
+          <Icone nome="movs" tam={18} />Registrar movimentação
+        </BotaoMov>
+      )}
       {pode(papel, 'produto') && <Link className="btn ghost" href={`/produtos/${produtoId}/editar`}><Icone nome="editar" tam={18} />Editar</Link>}
       {pode(papel, 'excluir') && <button type="button" className="btn ghost danger" onClick={() => setConfirmar(true)}><Icone nome="lixo" tam={18} />Excluir</button>}
       {confirmar && (

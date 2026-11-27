@@ -2,17 +2,20 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { BotaoCopiar } from '@/components/BotaoCopiar';
+import { BotaoImprimir } from '@/components/BotaoImprimir';
 import { LinhaMov } from '@/components/LinhaMov';
-import { Vazio } from '@/components/ui';
+import { Icone, TagStatus, Vazio } from '@/components/ui';
 import { exigirUsuario } from '@/lib/auth';
 import { lerBanco } from '@/lib/db';
-import { cobertura, curvaABC, listaDeCompras, porPessoa, statusDe } from '@/lib/estoque';
-import { DIA, dinheiro, inicioDoDia, numero, plural } from '@/lib/format';
+import { diaParaMs } from '@/lib/consultas';
+import { cobertura, curvaABC, listaDeCompras, porPessoa, precisaRepor, ROTULO_TIPO, statusDe, sugestaoCompra, valorEmEstoque } from '@/lib/estoque';
+import { DIA, dinheiro, fmtData, fmtDiaMesHora, inicioDoDia, numero, plural } from '@/lib/format';
 import type { Banco } from '@/lib/types';
 
 export const metadata: Metadata = { title: 'Relatórios' };
 
 const ABAS = [
+  ['gerar', 'Gerar relatório'],
   ['hoje', 'Movimentação do dia'],
   ['reposicao', 'Reposição'],
   ['consumo', 'Consumo e cobertura'],
@@ -20,17 +23,21 @@ const ABAS = [
 ] as const;
 type Aba = (typeof ABAS)[number][0];
 
-export default async function Relatorios({ searchParams }: { searchParams: Promise<{ aba?: string }> }) {
+type Params = { aba?: string; tipo?: string; de?: string; ate?: string; gerar?: string };
+
+export default async function Relatorios({ searchParams }: { searchParams: Promise<Params> }) {
   await exigirUsuario();
-  const { aba: a } = await searchParams;
-  const aba: Aba = ABAS.some(([k]) => k === a) ? (a as Aba) : 'hoje';
+  const sp = await searchParams;
+  const aba: Aba = ABAS.some(([k]) => k === sp.aba) ? (sp.aba as Aba) : 'gerar';
   const banco = await lerBanco();
   const agora = Date.now();
-  const [titulo, conteudo] = { hoje: relHoje, reposicao: relReposicao, consumo: relConsumo, abc: relABC }[aba](banco, agora);
+  const [titulo, conteudo] = aba === 'gerar'
+    ? relGerar(banco, agora, sp)
+    : { hoje: relHoje, reposicao: relReposicao, consumo: relConsumo, abc: relABC }[aba](banco, agora);
   return (
     <>
-      <div className="head"><div><p className="kick">Relatórios</p><h1>{titulo}</h1></div></div>
-      <div className="tools">
+      <div className="head"><div><p className="kick">Relatórios · análise de estoque</p><h1>{titulo}</h1></div></div>
+      <div className="tools no-print">
         <nav className="seg" aria-label="Relatórios">
           {ABAS.map(([k, r]) => <Link key={k} href={`/relatorios?aba=${k}`} aria-current={aba === k ? 'page' : undefined}>{r}</Link>)}
         </nav>
@@ -208,6 +215,119 @@ function relABC(banco: Banco): [string, ReactNode] {
               ))}
             </tbody>
           </table>
+        </div>
+      </section>
+    </>
+  )];
+}
+
+const TIPOS_RELATORIO = { posicao: 'Posição atual do estoque', movimentacoes: 'Movimentações', criticos: 'Itens críticos' } as const;
+type TipoRel = keyof typeof TIPOS_RELATORIO;
+const isoDia = (t: number) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(t);
+
+/** Tela "Relatórios" do protótipo: escolher tipo e período, gerar e exportar. */
+function relGerar(banco: Banco, agora: number, sp: Params): [string, ReactNode] {
+  const tipo: TipoRel = sp.tipo && sp.tipo in TIPOS_RELATORIO ? (sp.tipo as TipoRel) : 'posicao';
+  const hojeIso = isoDia(agora);
+  const deIso = diaParaMs(sp.de) !== undefined ? sp.de! : `${hojeIso.slice(0, 8)}01`;
+  const ateIso = diaParaMs(sp.ate) !== undefined ? sp.ate! : hojeIso;
+  const de = diaParaMs(deIso)!;
+  const ate = diaParaMs(ateIso)! + DIA;
+  const gerado = sp.gerar === '1';
+  const movs = banco.movimentacoes.filter((m) => m.data >= de && m.data < ate).sort((a, b) => b.data - a.data);
+  const entradas = movs.filter((m) => m.tipo === 'entrada').reduce((s, m) => s + m.quantidade, 0);
+  const saidas = movs.filter((m) => m.tipo === 'saida').reduce((s, m) => s + m.quantidade, 0);
+  const ajustes = movs.filter((m) => m.tipo === 'ajuste').reduce((s, m) => s + m.delta, 0);
+  const saldo = entradas - saidas + ajustes;
+  const porCategoria = new Map<string, { itens: number; valor: number }>();
+  for (const p of banco.produtos) {
+    const o = porCategoria.get(p.categoria) ?? { itens: 0, valor: 0 };
+    o.itens++; o.valor += valorEmEstoque(p);
+    porCategoria.set(p.categoria, o);
+  }
+  const cats = [...porCategoria.entries()].sort((a, b) => b[1].itens - a[1].itens);
+  const maxCat = Math.max(1, ...cats.map(([, c]) => c.itens));
+  const produtos = [...banco.produtos].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  const criticos = produtos.filter(precisaRepor).sort((a, b) => a.quantidade / (a.minimo || 1) - b.quantidade / (b.minimo || 1));
+  const periodo = `${fmtData(de)} a ${fmtData(ate - 1)}`;
+  const csv = `/api/movimentacoes?${new URLSearchParams({ formato: 'csv', periodo: 'tudo', de: deIso, ate: ateIso })}`;
+  const total = tipo === 'posicao' ? produtos.length : tipo === 'criticos' ? criticos.length : movs.length;
+
+  return [gerado ? `${TIPOS_RELATORIO[tipo]}` : 'Relatórios', (
+    <>
+      <section className="panel mb no-print">
+        <div className="secao-t" style={{ marginBottom: 16 }}><span><Icone nome="relatorios" tam={18} /></span><div><b>Gerar novo relatório</b><span className="sub">Escolha o tipo e o período desejado</span></div></div>
+        <form method="get" action="/relatorios" className="report-form">
+          <input type="hidden" name="aba" value="gerar" />
+          <input type="hidden" name="gerar" value="1" />
+          <label className="f">Tipo de relatório
+            <select className="sel full" name="tipo" defaultValue={tipo}>
+              {Object.entries(TIPOS_RELATORIO).map(([k, r]) => <option key={k} value={k}>{r}</option>)}
+            </select>
+          </label>
+          <label className="f">Data inicial<input className="inp" type="date" name="de" defaultValue={deIso} max={hojeIso} /></label>
+          <label className="f">Data final<input className="inp" type="date" name="ate" defaultValue={ateIso} max={hojeIso} /></label>
+          <button className="btn pri" type="submit"><Icone nome="relatorios" tam={18} />Gerar relatório</button>
+        </form>
+      </section>
+
+      {gerado && (
+        <div className="success no-print" role="status">
+          <span className="ok-ic">✓</span>
+          <div><b>Relatório gerado com sucesso</b><span className="sub">Os dados abaixo foram atualizados para o período selecionado ({periodo}).</span></div>
+          <div className="acts"><BotaoImprimir />{tipo === 'movimentacoes' && <a className="btn sm" href={csv} download><Icone nome="baixar" tam={16} />Exportar CSV</a>}</div>
+        </div>
+      )}
+      <div className="print-only"><h2>Estoque Simples · {TIPOS_RELATORIO[tipo]}</h2><p>{banco.config.empresa} · período {periodo} · gerado em {fmtData(agora)}</p></div>
+
+      <div className="g2 even">
+        <section className="panel">
+          <div className="ph"><h2>Distribuição por categoria</h2><span>{plural(banco.produtos.length, 'produto cadastrado', 'produtos cadastrados')}</span></div>
+          <div className="bars">
+            {cats.map(([c, o]) => (
+              <div key={c} className="bar ink"><span className="t">{c}</span><span className="val">{o.itens} <small>{dinheiro(o.valor)}</small></span><span className="tr"><i style={{ width: `${(o.itens / maxCat) * 100}%` }} /></span></div>
+            ))}
+          </div>
+        </section>
+        <section className="panel">
+          <div className="ph"><h2>Resumo do período</h2><span>{periodo}</span></div>
+          <dl className="resumo">
+            <div><dt>Entradas registradas</dt><dd>+ {numero(entradas)} un.</dd></div>
+            <div><dt>Saídas registradas</dt><dd className="st-zerado">− {numero(saidas)} un.</dd></div>
+            {ajustes !== 0 && <div><dt>Ajustes de inventário</dt><dd>{ajustes > 0 ? '+' : '−'} {numero(Math.abs(ajustes))} un.</dd></div>}
+            <div className="tot"><dt>Saldo do período</dt><dd>{saldo >= 0 ? '+' : '−'} {numero(Math.abs(saldo))} un.</dd></div>
+          </dl>
+          <p className="note" style={{ margin: '12px 0 0' }}>{saldo >= 0 ? '✓ Saldo positivo no período analisado.' : 'Saldo negativo: saiu mais do que entrou no período.'} Soma de unidades de todos os itens, em {plural(movs.length, 'movimentação', 'movimentações')}.</p>
+        </section>
+      </div>
+
+      <section className="panel flush">
+        <div className="ph" style={{ padding: '16px 20px 0' }}><h2>{TIPOS_RELATORIO[tipo]}</h2><span>{plural(total, 'registro', 'registros')}</span></div>
+        <div className="scroll">
+          {tipo === 'posicao' && (
+            <table className="tbl stack">
+              <thead><tr><th>Produto</th><th>Categoria</th><th className="num">Estoque</th><th className="num">Mínimo</th><th>Situação</th><th className="num">Valor</th></tr></thead>
+              <tbody>{produtos.map((p) => (
+                <tr key={p.id}><td><Link className="plink" href={`/produtos/${p.id}`}>{p.nome}</Link><span className="sub">{p.sku}</span></td><td data-l="Categoria">{p.categoria}</td><td className="num" data-l="Estoque">{numero(p.quantidade)} <small>{p.unidade}</small></td><td className="num" data-l="Mínimo">{numero(p.minimo)}</td><td data-l="Situação"><TagStatus produto={p} /></td><td className="num" data-l="Valor">{dinheiro(valorEmEstoque(p))}</td></tr>
+              ))}</tbody>
+            </table>
+          )}
+          {tipo === 'criticos' && (criticos.length ? (
+            <table className="tbl stack">
+              <thead><tr><th>Produto</th><th className="num">Estoque</th><th className="num">Mínimo</th><th>Situação</th><th className="num">Comprar</th><th className="num">Custo estimado</th></tr></thead>
+              <tbody>{criticos.map((p) => (
+                <tr key={p.id}><td><Link className="plink" href={`/produtos/${p.id}`}>{p.nome}</Link><span className="sub">{p.fornecedor}</span></td><td className="num" data-l="Estoque">{numero(p.quantidade)} <small>{p.unidade}</small></td><td className="num" data-l="Mínimo">{numero(p.minimo)}</td><td data-l="Situação"><TagStatus produto={p} /></td><td className="num" data-l="Comprar"><b>{numero(sugestaoCompra(p))}</b></td><td className="num" data-l="Custo estimado">{dinheiro(sugestaoCompra(p) * p.custo)}</td></tr>
+              ))}</tbody>
+            </table>
+          ) : <Vazio titulo="Nenhum item crítico" texto="Todos os produtos estão acima do estoque mínimo." />)}
+          {tipo === 'movimentacoes' && (movs.length ? (
+            <table className="tbl stack">
+              <thead><tr><th>Produto</th><th>Data</th><th>Tipo</th><th className="num">Qtd.</th><th className="num">Saldo</th><th>Responsável</th><th>Motivo</th></tr></thead>
+              <tbody>{movs.map((m) => (
+                <tr key={m.id}><td><Link className="plink" href={`/produtos/${m.produtoId}`}>{m.produtoNome}</Link></td><td className="nw" data-l="Data">{fmtDiaMesHora(m.data)}</td><td data-l="Tipo">{ROTULO_TIPO[m.tipo]}</td><td className={`num ${m.delta > 0 ? 'pos' : 'neg'}`} data-l="Qtd.">{m.delta > 0 ? '+' : '−'}{numero(Math.abs(m.delta))} <small>{m.unidade}</small></td><td className="num" data-l="Saldo">{numero(m.saldo)}</td><td data-l="Responsável">{m.usuarioNome}</td><td className="obs" data-l="Motivo">{m.observacao}</td></tr>
+              ))}</tbody>
+            </table>
+          ) : <Vazio titulo="Nenhuma movimentação no período" texto="Escolha outras datas." />)}
         </div>
       </section>
     </>

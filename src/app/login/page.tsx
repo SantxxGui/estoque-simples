@@ -26,8 +26,8 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
       </section>
       <section className="lg-form">
         <p className="kick">{banco.config.empresa}</p>
-        <h1>Entrar no estoque</h1>
-        <p className="mute" style={{ margin: 0 }}>Use seu e-mail e senha da equipe.</p>
+        <h1>Bem-vindo de volta</h1>
+        <p className="mute" style={{ margin: 0 }}>Entre com seus dados para acessar o painel.</p>
         <LoginForm voltar={voltar?.startsWith('/') && !voltar.startsWith('//') ? voltar : '/painel'} demos={demos} senhaDemo={SENHA_DEMO} />
       </section>
     </div>

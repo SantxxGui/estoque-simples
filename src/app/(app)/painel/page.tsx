@@ -9,7 +9,7 @@ import { maisRetirados, movimentacoesPorDia, precisaRepor, razaoMinimo, valorEmE
 import { DIA, dinheiro, fmtDiaLongo, fmtDiaNumero, fmtDiaRelativo, inicioDoDia, numero, primeiroNome } from '@/lib/format';
 import { pode } from '@/lib/permissoes';
 
-export const metadata: Metadata = { title: 'Painel' };
+export const metadata: Metadata = { title: 'Visão geral' };
 
 const teto = (v: number) => {
   const e = 10 ** Math.floor(Math.log10(v));
@@ -27,6 +27,9 @@ export default async function Painel() {
 
   const repor = produtos.filter(precisaRepor).sort((a, b) => razaoMinimo(a) - razaoMinimo(b));
   const zerados = repor.filter((p) => p.quantidade <= 0).length;
+  const baixos = repor.length - zerados;
+  const inicioMes = Date.parse(`${new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit' }).format(agora)}-01T00:00:00-03:00`);
+  const novosNoMes = produtos.filter((p) => p.criadoEm >= inicioMes).length;
   const valor = produtos.reduce((s, p) => s + valorEmEstoque(p), 0);
   const unidades = produtos.reduce((s, p) => s + p.quantidade, 0);
   const deHoje = movs.filter((m) => m.data >= hoje);
@@ -35,7 +38,6 @@ export default async function Painel() {
   const semana = movs.filter((m) => m.tipo === 'saida' && m.data < hoje && m.data >= hoje - 7 * DIA);
   const diasUteis = new Set(semana.map((m) => inicioDoDia(m.data))).size;
   const media = diasUteis ? semana.length / diasUteis : 0;
-  const ultimaEntrada = movs.find((m) => m.tipo === 'entrada');
 
   const dias = movimentacoesPorDia(movs, 14, agora);
   const max = teto(Math.max(1, ...dias.map((d) => Math.max(d.entradas, d.saidas))));
@@ -51,20 +53,20 @@ export default async function Painel() {
     <>
       <div className="head">
         <div>
-          <p className="kick">Olá, {primeiroNome(usuario.nome)} · {fmtDiaLongo(agora)}</p>
+          <p className="kick">Visão geral · Olá, {primeiroNome(usuario.nome)} · {fmtDiaLongo(agora)}</p>
           <h1>{titulo}</h1>
         </div>
         <div className="acts">
-          {podeEntrada && <BotaoMov tipo="entrada"><Icone nome="entrada" tam={18} />Entrada</BotaoMov>}
+          {pode(usuario.papel, 'produto') && <Link className="btn" href="/produtos/novo"><Icone nome="mais" tam={18} />Cadastrar item</Link>}
           {pode(usuario.papel, 'saida') && <BotaoMov tipo="saida" className="btn pri"><Icone nome="saida" tam={18} />Baixa rápida</BotaoMov>}
         </div>
       </div>
 
       <div className="kpis">
-        <div className="kpi"><div className="l">Valor em estoque</div><div className="v">{dinheiro(valor)}</div><div className="s">{produtos.length} produtos · {numero(unidades)} unidades</div></div>
-        <div className="kpi"><div className="l">Saídas hoje</div><div className="v">{saidasHoje}</div><div className="s">média de {numero(Number(media.toFixed(1)))} por dia útil</div></div>
-        <div className="kpi"><div className="l">Entradas hoje</div><div className="v">{entradasHoje}</div><div className="s">{ultimaEntrada ? `última: ${fmtDiaRelativo(ultimaEntrada.data, agora).toLowerCase()}` : 'nenhuma registrada'}</div></div>
-        <div className={`kpi${repor.length ? ' alert' : ''}`}><div className="l">Para repor</div><div className="v">{repor.length}</div><div className="s">{zerados} {zerados === 1 ? 'zerado' : 'zerados'} · {repor.length - zerados} no mínimo</div></div>
+        <Link className="kpi" href="/produtos"><div className="l">Total de produtos</div><div className="v">{produtos.length}</div><div className="s">{novosNoMes ? `+${novosNoMes} este mês` : `${numero(unidades)} unidades`}</div></Link>
+        <Link className={`kpi${baixos ? ' warn' : ''}`} href="/produtos?filtro=repor"><div className="l">Estoque baixo</div><div className="v">{baixos}</div><div className="s">Requer atenção</div></Link>
+        <Link className={`kpi${zerados ? ' alert' : ''}`} href="/produtos?filtro=zerados"><div className="l">Sem estoque</div><div className="v">{zerados}</div><div className="s">Reposição necessária</div></Link>
+        <div className="kpi"><div className="l">Valor em estoque</div><div className="v">{dinheiro(valor)}</div><div className="s">hoje: {saidasHoje} {saidasHoje === 1 ? 'saída' : 'saídas'} · {entradasHoje} {entradasHoje === 1 ? 'entrada' : 'entradas'} · média {numero(Number(media.toFixed(1)))} saídas/dia</div></div>
       </div>
 
       <div className="g2">

@@ -27,6 +27,8 @@ export interface Produto {
   custo: number;
   localizacao: string;
   fornecedor: string;
+  /** Informações adicionais (opcional). */
+  observacoes?: string;
   criadoEm: number;
   atualizadoEm: number;
 }

@@ -17,7 +17,7 @@ export default async function Configuracoes() {
   const usuarios = banco.usuarios.map(publico).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
   return (
     <>
-      <div className="head"><div><p className="kick">Conta, equipe e dados</p><h1>Configurações</h1></div></div>
+      <div className="head"><div><p className="kick">Conta, usuários e dados</p><h1>Configurações</h1></div></div>
       <div className="cfg">
         <div className="col">
           <section className="panel">
@@ -44,7 +44,7 @@ export default async function Configuracoes() {
         </div>
         <div className="col">
           <section className="panel">
-            <div className="ph"><h2>Equipe</h2><span>{usuarios.filter((u) => u.ativo).length} ativos</span></div>
+            <div className="ph"><h2>Usuários</h2><span>{usuarios.filter((u) => u.ativo).length} ativos</span></div>
             <Equipe usuarios={usuarios} euId={usuario.id} admin={admin} />
             <dl className="keys" style={{ marginTop: 16, fontSize: 14 }}>
               {(Object.keys(PAPEIS) as Papel[]).map((k) => (

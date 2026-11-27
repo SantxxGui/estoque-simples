@@ -10,12 +10,13 @@ import type { UsuarioPublico } from './types';
 
 export const COOKIE_SESSAO = 'es_sessao';
 const DURACAO_MS = 12 * 3_600_000; // 12 horas
+const DURACAO_LEMBRAR_MS = 30 * 86_400_000; // 30 dias com "Lembrar de mim"
 const SEGREDO = process.env.SESSION_SECRET || 'estoque-simples-segredo-de-desenvolvimento';
 
 const assinatura = (payload: string) => crypto.createHmac('sha256', SEGREDO).update(payload).digest('base64url');
 
-export function criarToken(usuarioId: string) {
-  const payload = Buffer.from(JSON.stringify({ uid: usuarioId, exp: Date.now() + DURACAO_MS })).toString('base64url');
+export function criarToken(usuarioId: string, lembrar = false) {
+  const payload = Buffer.from(JSON.stringify({ uid: usuarioId, exp: Date.now() + (lembrar ? DURACAO_LEMBRAR_MS : DURACAO_MS) })).toString('base64url');
   return `${payload}.${assinatura(payload)}`;
 }
 
@@ -39,8 +40,10 @@ export const opcoesCookie = {
   // Em produção com HTTPS, defina COOKIE_SEGURO=1 no .env para marcar o cookie como Secure.
   secure: process.env.COOKIE_SEGURO === '1',
   path: '/',
-  maxAge: DURACAO_MS / 1000,
 };
+
+/** Com "Lembrar de mim" o cookie dura 30 dias; sem, some ao fechar o navegador. */
+export const opcoesCookieSessao = (lembrar: boolean) => (lembrar ? { ...opcoesCookie, maxAge: DURACAO_LEMBRAR_MS / 1000 } : opcoesCookie);
 
 /** Usuário logado (ativo) ou null. */
 export async function usuarioAtual(): Promise<UsuarioPublico | null> {

@@ -24,7 +24,7 @@ export function registrarMovimentacao(dados: DadosMov, usuario: UsuarioPublico) 
     } else {
       quantidade = dados.quantidade;
       if (dados.tipo === 'saida' && quantidade > p.quantidade) {
-        throw new ErroApi(422, `Só há ${p.quantidade} ${p.unidade} de ${p.nome} em estoque.`);
+        throw new ErroApi(422, `Saldo insuficiente: há ${p.quantidade} ${p.unidade} de ${p.nome} em estoque.`);
       }
       delta = dados.tipo === 'saida' ? -quantidade : quantidade;
     }
@@ -46,10 +46,17 @@ export function registrarMovimentacao(dados: DadosMov, usuario: UsuarioPublico) 
       data: agora,
     };
     banco.movimentacoes.push(mov);
-    return { movimentacao: mov, produto: { ...p } };
+    const alertaReposicao = p.minimo > 0 && p.quantidade <= p.minimo;
+    return { movimentacao: mov, produto: { ...p }, alertaReposicao };
   });
 }
 
+/**
+ * Fluxo do diagrama de atividades "Registrar movimentação":
+ * valida quantidade → se for saída, confere o saldo → grava histórico e saldo
+ * juntos (fork/join) numa única transação → se o banco falhar, nada é gravado
+ * (rollback) → se o saldo ficar no mínimo ou abaixo, gera o alerta de reposição.
+ */
 /** Desfaz uma movimentação: só a mais recente do produto, feita por quem desfaz (ou admin). */
 export function desfazerMovimentacao(id: string, usuario: UsuarioPublico) {
   return transacao((banco) => {
@@ -90,6 +97,7 @@ export function criarProduto(dados: z.infer<typeof esquemaNovoProduto>, usuario:
       custo: dados.custo,
       localizacao: dados.localizacao,
       fornecedor: dados.fornecedor,
+      observacoes: dados.observacoes,
       criadoEm: agora,
       atualizadoEm: agora,
     };

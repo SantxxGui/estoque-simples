@@ -77,7 +77,7 @@ export function Equipe({ usuarios, euId, admin }: { usuarios: UsuarioPublico[]; 
     try {
       await api('/api/usuarios', 'POST', novo);
       setNovo({ nome: '', email: '', cargo: '', papel: 'colaborador', senha: '' });
-      await executar(async () => {}, 'Pessoa adicionada à equipe.');
+      await executar(async () => {}, 'Usuário adicionado.');
     } catch (err) {
       if (err instanceof ErroCliente) setErros(Object.keys(err.campos).length ? err.campos : { _: err.message });
     }
@@ -113,7 +113,7 @@ export function Equipe({ usuarios, euId, admin }: { usuarios: UsuarioPublico[]; 
       </ul>
       {admin && (
         <form onSubmit={adicionar} noValidate style={{ display: 'grid', gap: 12, borderTop: '1px solid var(--line)', paddingTop: 16 }}>
-          <h2 style={{ fontSize: 16 }}>Adicionar pessoa</h2>
+          <h2 style={{ fontSize: 16 }}>Adicionar usuário</h2>
           <div className="fgrid">
             <label className="f">Nome<input className={`inp${erros.nome ? ' bad' : ''}`} value={novo.nome} onChange={(e) => setNovo({ ...novo, nome: e.target.value })} />{erros.nome && <span className="err">{erros.nome}</span>}</label>
             <label className="f">E-mail<input className={`inp${erros.email ? ' bad' : ''}`} type="email" value={novo.email} onChange={(e) => setNovo({ ...novo, email: e.target.value })} />{erros.email && <span className="err">{erros.email}</span>}</label>
@@ -126,7 +126,7 @@ export function Equipe({ usuarios, euId, admin }: { usuarios: UsuarioPublico[]; 
             </label>
           </div>
           {erros._ && <p className="err" style={{ margin: 0 }}>{erros._}</p>}
-          <div><button className="btn dark" type="submit" disabled={ocupado}><Icone nome="mais" tam={18} />Adicionar à equipe</button></div>
+          <div><button className="btn dark" type="submit" disabled={ocupado}><Icone nome="mais" tam={18} />Adicionar usuário</button></div>
         </form>
       )}
       {redefinir && <RedefinirSenha usuario={redefinir} onFechar={() => setRedefinir(null)} />}
